@@ -738,7 +738,16 @@ async def test_service_get_history_data_success(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    device = device_registry.async_get_device(identifiers={(DOMAIN, "12345678902")})
+    device = next(
+        (
+            dev
+            for dev in dr.async_entries_for_config_entry(
+                device_registry, entry.entry_id
+            )
+            if (DOMAIN, "12345678902") in dev.identifiers
+        ),
+        None,
+    )
     assert device is not None
 
     expected_history = [{"day": 1, "generation": 1.2}]
@@ -828,7 +837,16 @@ async def test_service_get_history_data_errors(
         )
 
     # 3. Device whose manager does not support get_history_data (e.g. BLE)
-    device = device_registry.async_get_device(identifiers={(DOMAIN, "12345678902")})
+    device = next(
+        (
+            dev
+            for dev in dr.async_entries_for_config_entry(
+                device_registry, entry.entry_id
+            )
+            if (DOMAIN, "12345678902") in dev.identifiers
+        ),
+        None,
+    )
     assert device is not None
     original_manager = entry.runtime_data.manager
     entry.runtime_data.manager = object()
