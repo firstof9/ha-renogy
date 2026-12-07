@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Renogy for Home Assistant (ha-renogy)</title>
-  <meta name="description" content="Home Assistant custom integration for Renogy solar controllers, batteries, inverters, and hubs via Cloud API and local Bluetooth Low Energy (BLE)." />
+  <meta name="description" content="Home Assistant custom integration for Renogy solar controllers, batteries, inverters, and hubs via Cloud API and local Bluetooth Low Energy (BLE).">
   <style>
     :root {
       --bg: #0d1117;
@@ -287,6 +287,15 @@
       font-size: 0.94rem;
     }
 
+    .callout ul.list {
+      margin-bottom: 0;
+    }
+
+    .cta-row-left {
+      justify-content: flex-start;
+      margin-top: 1rem;
+    }
+
     .gallery {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -429,7 +438,7 @@
       </ol>
       <div class="callout">
         <strong>Important notes:</strong>
-        <ul class="list" style="margin-bottom: 0;">
+        <ul class="list">
           <li>You can create more than one set of keys if needed.</li>
           <li>The email associated with your API account must match the email paired to your Renogy hub (check in hub settings).</li>
           <li>Only devices paired to a Renogy hub (e.g. ONE / Core) are exposed via the Cloud API. Devices connected directly to the DC Home App via phone Bluetooth or older Renogy apps are not exposed &mdash; use the local <strong>Bluetooth (BLE)</strong> mode for those instead.</li>
@@ -506,19 +515,19 @@ data:
       <div class="gallery">
         <figure class="device-card">
           <figcaption>Renogy ONE Core &amp; Connected Devices</figcaption>
-          <img src="https://github.com/user-attachments/assets/abe93dd1-5153-41f4-8e89-127a4d1b0d00" alt="Renogy ONE Core and connected devices entities" loading="lazy" />
+          <img src="https://github.com/user-attachments/assets/abe93dd1-5153-41f4-8e89-127a4d1b0d00" alt="Renogy ONE Core and connected devices entities" loading="lazy">
         </figure>
         <figure class="device-card">
           <figcaption>Renogy 100 Ah Self-Heating Battery (RBT100LFP12SH-G1)</figcaption>
-          <img src="https://github.com/user-attachments/assets/7b40dda1-f658-4995-977f-198e1f13df76" alt="Renogy 100 Ah self-heating battery entities" loading="lazy" />
+          <img src="https://github.com/user-attachments/assets/7b40dda1-f658-4995-977f-198e1f13df76" alt="Renogy 100 Ah self-heating battery entities" loading="lazy">
         </figure>
         <figure class="device-card">
           <figcaption>Renogy Rover 40 Li (RNG-CTRL-RVR40)</figcaption>
-          <img src="https://github.com/user-attachments/assets/81b31b88-1118-4974-9ddf-45467d7b689e" alt="Renogy Rover 40 Li charge controller entities" loading="lazy" />
+          <img src="https://github.com/user-attachments/assets/81b31b88-1118-4974-9ddf-45467d7b689e" alt="Renogy Rover 40 Li charge controller entities" loading="lazy">
         </figure>
         <figure class="device-card">
           <figcaption>Renogy Pure Sine Wave 1000 Inverter (RINVTPGH110111S)</figcaption>
-          <img src="https://github.com/user-attachments/assets/483f5b5a-0af8-4920-84e7-19abecbf22f4" alt="Renogy Pure Sine Wave 1000 Inverter entities" loading="lazy" />
+          <img src="https://github.com/user-attachments/assets/483f5b5a-0af8-4920-84e7-19abecbf22f4" alt="Renogy Pure Sine Wave 1000 Inverter entities" loading="lazy">
         </figure>
       </div>
     </section>
@@ -536,7 +545,7 @@ data:
     <section id="community">
       <h2>Community &amp; Contributions</h2>
       <p>Contributions are welcome! Please read the <a href="https://github.com/firstof9/ha-renogy/blob/main/CONTRIBUTING.md">Contribution Guidelines</a> before opening a pull request.</p>
-      <div class="cta-row" style="justify-content: flex-start; margin-top: 1rem;">
+      <div class="cta-row cta-row-left">
         <a class="btn btn-secondary" href="https://discord.gg/Qa5fW2R">Discord</a>
         <a class="btn btn-secondary" href="https://community.home-assistant.io/">HA Community Forum</a>
         <a class="btn btn-secondary" href="https://github.com/firstof9/ha-renogy/releases">Releases</a>

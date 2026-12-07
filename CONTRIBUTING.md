@@ -69,6 +69,7 @@ uv run prek run --all-files
 Report bugs by [opening a new issue](../../issues/new/choose).
 
 **Great bug reports** include:
+
 - A clear description of the issue
 - Steps to reproduce
 - What version of Home Assistant and `ha-renogy` you are running

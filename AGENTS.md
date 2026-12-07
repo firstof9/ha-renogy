@@ -5,10 +5,11 @@ A concise orientation for AI coding agents (Claude, Codex, Gemini, Copilot, etc.
 ## What this repo is
 
 A Home Assistant custom integration for Renogy products, supporting both:
+
 1. **Renogy Cloud API**: via Renogy Hub / ONE Core using the upstream [`renogyapi`](https://pypi.org/project/renogyapi/) client (renamed/wrapped from `py_renogy`).
 2. **Local Bluetooth Low Energy (BLE)**: monitoring Renogy devices locally via BT-1 and BT-2 Bluetooth modules using Home Assistant's `bluetooth` integration and `bleak`.
 
-```
+```text
 custom_components/renogy/
 ├── __init__.py          # Setup, entry migration, RenogyManager (Cloud), BLEUpdateCoordinator (BLE)
 ├── const.py             # Domain constants, configuration keys, register mappings, and sensor schemas
