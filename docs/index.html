@@ -323,6 +323,74 @@
       display: block;
       width: 100%;
       height: auto;
+      cursor: zoom-in;
+      transition: opacity 0.15s ease;
+    }
+
+    figure.device-card img:hover {
+      opacity: 0.9;
+    }
+
+    dialog.lightbox {
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      max-width: min(94vw, 1200px);
+      max-height: 92vh;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    }
+
+    dialog.lightbox::backdrop {
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(3px);
+    }
+
+    .lightbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.75rem 1rem;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .lightbox-close {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 1.15rem;
+      line-height: 1;
+      padding: 0.3rem 0.6rem;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      background: var(--surface);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .lightbox-body {
+      overflow: auto;
+      max-height: calc(92vh - 52px);
+      padding: 0.75rem;
+      text-align: center;
+      background: var(--code-bg);
+    }
+
+    .lightbox-body img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
     }
 
     footer {
@@ -563,5 +631,42 @@ data:
       </p>
     </div>
   </footer>
+
+  <dialog id="image-modal" class="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-header">
+      <span id="lightbox-title"></span>
+      <button type="button" class="lightbox-close" aria-label="Close image preview">&times;</button>
+    </div>
+    <div class="lightbox-body">
+      <img id="lightbox-img" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="">
+    </div>
+  </dialog>
+
+  <script>
+    (() => {
+      const modal = document.getElementById("image-modal");
+      const modalImg = document.getElementById("lightbox-img");
+      const modalTitle = document.getElementById("lightbox-title");
+      const closeBtn = modal.querySelector(".lightbox-close");
+
+      document.querySelectorAll(".gallery figure.device-card img").forEach((img) => {
+        img.addEventListener("click", () => {
+          const caption = img.closest("figure")?.querySelector("figcaption")?.textContent || img.alt;
+          modalImg.src = img.src;
+          modalImg.alt = img.alt;
+          modalTitle.textContent = caption;
+          modal.showModal();
+        });
+      });
+
+      closeBtn.addEventListener("click", () => modal.close());
+
+      modal.addEventListener("click", (event) => {
+        if (event.target === modal) {
+          modal.close();
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
