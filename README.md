@@ -4,7 +4,7 @@
 [![GitHub Activity][commits-shield]][commits]
 [![License][license-shield]](LICENSE)
 
-[![hacs][hacsbadge]][hacs]
+[![Marketplace][marketplace-badge]][marketplace]
 ![Project Maintenance][maintenance-shield]
 [![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
 
@@ -34,23 +34,23 @@ Please note that the email associated with your API account must be the same ema
 
 Currently (Jan 2025), the API does not support control of devices and can only read information. This will be added to the API in the future.
 
-## Installation via HACS (recommended)
+## Installation via Marketplace (recommended)
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=firstof9&repository=ha-renogy&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=firstof9&repository=ha-renogy&category=integration)
 
-1. Follow the link [here](https://hacs.xyz/docs/faq/custom_repositories/)
+1. Open the **Marketplace** in Home Assistant and add a custom repository
 2. Use the custom repo link https://github.com/firstof9/ha-renogy
 3. Select the category type `integration`
-4. Then once it's there (still in HACS) click the INSTALL button
+4. Then once it's there (still in Marketplace) click the INSTALL button
 5. Restart Home Assistant
 6. Once restarted, in the HA UI go to `Configuration` (the ⚙️ in the lower left) -> `Devices and Services` click `+ Add Integration` and search for `renogy`
 
-## Manual (non-HACS)
+## Manual (non-Marketplace)
 <details>
 <summary>Instructions</summary>
 
 <br>
-You probably do not want to do this! Use the HACS method above unless you know what you are doing and have a good reason as to why you are installing manually
+You probably do not want to do this! Use the Marketplace method above unless you know what you are doing and have a good reason as to why you are installing manually
 <br>
 
 1. Using the tool of choice open the directory (folder) for your HA configuration (where you find `configuration.yaml`).
@@ -117,8 +117,8 @@ If you want to contribute to this please read the [Contribution guidelines](CONT
 [buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
 [commits-shield]: https://img.shields.io/github/commit-activity/y/firstof9/ha-renogy.svg?style=for-the-badge
 [commits]: https://github.com/firstof9/ha-renogy/commits/main
-[hacs]: https://github.com/custom-components/hacs
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
+[marketplace]: https://www.home-assistant.io/
+[marketplace-badge]: https://img.shields.io/badge/Marketplace-Custom-orange.svg?style=for-the-badge
 [discord]: https://discord.gg/Qa5fW2R
 [discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
 [exampleimg]: example.png
