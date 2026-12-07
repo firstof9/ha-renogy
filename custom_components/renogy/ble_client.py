@@ -378,10 +378,7 @@ class PersistentBLEConnection:
             deadline = loop.time() + NOTIFICATION_TIMEOUT
             matched_frame: bytes | None = None
 
-            while True:
-                remaining = deadline - loop.time()
-                if remaining <= 0:
-                    break
+            while (remaining := deadline - loop.time()) > 0:
                 try:
                     await asyncio.wait_for(
                         self._notification_event.wait(), timeout=remaining
@@ -403,16 +400,14 @@ class PersistentBLEConnection:
             )
             if not response:
                 _LOGGER.warning(
-                    "[%s] Timeout waiting for response (reg=%s, dev_id=%s)",
-                    _obfuscate_mac(self.mac_address),
+                    "Timeout waiting for response (reg=%s, dev_id=%s)",
                     register,
                     device_id,
                 )
                 return None
 
             _LOGGER.debug(
-                "[%s] Response (%s bytes): %s",
-                _obfuscate_mac(self.mac_address),
+                "Response (%s bytes): %s",
                 len(response),
                 response.hex(),
             )
