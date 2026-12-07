@@ -10,13 +10,11 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorEntityDescription,
 )
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-    DataUpdateCoordinator,
-)
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import RenogyConfigEntry
-from .const import BLE_SENSOR_TYPES, DOMAIN, SENSOR_TYPES
+from .const import BLE_SENSOR_TYPES, SENSOR_TYPES
+from .entity import RenogyEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,8 +76,10 @@ async def async_setup_entry(hass, entry: RenogyConfigEntry, async_add_entities) 
     async_add_entities(sensors, False)
 
 
-class RenogySensor(CoordinatorEntity, SensorEntity):
+class RenogySensor(RenogyEntity, SensorEntity):
     """Implementation of a Renogy sensor."""
+
+    entity_description: SensorEntityDescription
 
     def __init__(
         self,
@@ -89,32 +89,10 @@ class RenogySensor(CoordinatorEntity, SensorEntity):
         config: RenogyConfigEntry,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator)
-        self._device_id = device_id
-        self._config = config
-        self.entity_description = sensor_description
-        self._name = sensor_description.name
-        self._type = sensor_description.key
+        super().__init__(sensor_description, device_id, coordinator, config)
         self.unit = sensor_description.native_unit_of_measurement
         self._state = None
-
         self._attr_icon = sensor_description.icon
-        device_data = (
-            coordinator.data.get(device_id, {})
-            if isinstance(coordinator.data, dict)
-            else {}
-        )
-        device_name = device_data.get("name", device_id)
-        self._attr_name = f"{device_name} {self._name}"
-        self._attr_unique_id = f"{self._name}_{device_id}"
-
-    @property
-    def device_info(self) -> dict:
-        """Return a port description for device registry."""
-        info = {
-            "identifiers": {(DOMAIN, self._device_id)},
-        }
-        return info
 
     @property
     def native_value(self) -> Any:

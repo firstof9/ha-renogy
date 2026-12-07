@@ -7,13 +7,11 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-    DataUpdateCoordinator,
-)
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import RenogyConfigEntry
-from .const import BINARY_SENSORS, DOMAIN
+from .const import BINARY_SENSORS
+from .entity import RenogyEntity
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,8 +36,10 @@ async def async_setup_entry(hass, entry: RenogyConfigEntry, async_add_devices) -
     async_add_devices(binary_sensors, False)
 
 
-class RenogyBinarySensor(CoordinatorEntity, BinarySensorEntity):
+class RenogyBinarySensor(RenogyEntity, BinarySensorEntity):
     """Implementation of a Renogy binary sensor."""
+
+    entity_description: BinarySensorEntityDescription
 
     def __init__(
         self,
@@ -49,45 +49,19 @@ class RenogyBinarySensor(CoordinatorEntity, BinarySensorEntity):
         config: RenogyConfigEntry,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator)
-        self._config = config
-        self.entity_description = sensor_description
-        self._name = sensor_description.name
-        self._type = sensor_description.key
-        self._device_id = device_id
-
-        device_data = (
-            coordinator.data.get(device_id, {})
-            if isinstance(coordinator.data, dict)
-            else {}
-        )
-        device_name = device_data.get("name", device_id)
-        self._attr_name = f"{device_name} {self._name}"
-        self._attr_unique_id = f"{self._name}_{device_id}"
-
-    @property
-    def device_info(self) -> dict:
-        """Return a port description for device registry."""
-        info = {
-            "identifiers": {(DOMAIN, self._device_id)},
-        }
-
-        return info
+        super().__init__(sensor_description, device_id, coordinator, config)
 
     @property
     def is_on(self) -> bool:
         """Return True if the service is on."""
-        if (
-            not isinstance(self.coordinator.data, dict)
-            or self._device_id not in self.coordinator.data
-        ):
+        device = self._device_data
+        if device is None:
             return False
-        data = self.coordinator.data[self._device_id]
-        if self._type in data:
+        if self._type in device:
             if self._type == "status":
-                return data[self._type] == "online"
+                return device[self._type] == "online"
 
-        data = data.get("data")
+        data = device.get("data")
         if data is None or self._type not in data:
             _LOGGER.info("binary_sensor [%s] not supported.", self._type)
             return False

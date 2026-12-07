@@ -88,3 +88,9 @@ async def test_binary_sensor_unsupported(hass, mock_api, caplog):
         original_device = coordinator.data.pop(device_id)
         assert entity.is_on is False
         coordinator.data[device_id] = original_device
+
+        # Non-dict coordinator.data returns False gracefully
+        original_data = coordinator.data
+        coordinator.data = None
+        assert entity.is_on is False
+        coordinator.data = original_data
