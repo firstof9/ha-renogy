@@ -8,6 +8,7 @@ from custom_components.renogy.ble_utils import (
     bytes_to_int,
     check_modbus_error,
     create_modbus_read_request,
+    extract_matching_modbus_frame,
     format_mac_address,
     modbus_crc16,
     parse_temperature,
@@ -179,3 +180,40 @@ def test_modbus_error_codes():
     assert MODBUS_ERROR_CODES[2] == "Illegal Data Address"
     assert MODBUS_ERROR_CODES[3] == "Illegal Data Value"
     assert MODBUS_ERROR_CODES[4] == "Slave Device Failure"
+
+
+def test_validate_modbus_response_function_and_byte_count():
+    """Test expected_function and expected_byte_count validation."""
+    payload = bytes([0xFF, 0x03, 0x04, 0x00, 0x01, 0x00, 0x02])
+    crc_lo, crc_hi = modbus_crc16(payload)
+    frame = payload + bytes([crc_lo, crc_hi])
+
+    assert validate_modbus_response(frame, 0xFF, 0x03, 4) is True
+    assert validate_modbus_response(frame, 0xFF, 0x04, 4) is False  # wrong function
+    assert validate_modbus_response(frame, 0xFF, 0x03, 2) is False  # wrong byte count
+
+
+def test_extract_matching_modbus_frame():
+    """Test extracting a matching frame even when preceded by a stale reply."""
+    # Stale reply for 1 word (2 bytes)
+    stale_payload = bytes([0xFF, 0x03, 0x02, 0x00, 0x46])
+    s_lo, s_hi = modbus_crc16(stale_payload)
+    stale_frame = stale_payload + bytes([s_lo, s_hi])
+
+    # Expected reply for 2 words (4 bytes)
+    good_payload = bytes([0xFF, 0x03, 0x04, 0x12, 0x34, 0x56, 0x78])
+    g_lo, g_hi = modbus_crc16(good_payload)
+    good_frame = good_payload + bytes([g_lo, g_hi])
+
+    combined = stale_frame + good_frame
+    extracted = extract_matching_modbus_frame(combined, 0xFF, 0x03, 2)
+    assert extracted == good_frame
+
+    # Error frame with valid CRC
+    err_payload = bytes([0xFF, 0x83, 0x02])
+    e_lo, e_hi = modbus_crc16(err_payload)
+    err_frame = err_payload + bytes([e_lo, e_hi])
+    assert extract_matching_modbus_frame(err_frame, 0xFF, 0x03, 2) == err_frame
+
+    # No matching frame
+    assert extract_matching_modbus_frame(stale_frame, 0xFF, 0x03, 2) is None

@@ -30,6 +30,7 @@ from .ble_utils import (
     _obfuscate_mac,
     check_modbus_error,
     create_modbus_read_request,
+    extract_matching_modbus_frame,
     validate_modbus_response,
 )
 
@@ -373,11 +374,34 @@ class PersistentBLEConnection:
                 self._connected = False
                 return None
 
-            try:
-                await asyncio.wait_for(
-                    self._notification_event.wait(), timeout=NOTIFICATION_TIMEOUT
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + NOTIFICATION_TIMEOUT
+            matched_frame: bytes | None = None
+
+            while True:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    break
+                try:
+                    await asyncio.wait_for(
+                        self._notification_event.wait(), timeout=remaining
+                    )
+                except TimeoutError:
+                    break
+
+                self._notification_event.clear()
+                matched_frame = extract_matching_modbus_frame(
+                    bytes(self._notification_data), device_id, 0x03, word_count
                 )
-            except TimeoutError:
+                if matched_frame is not None:
+                    break
+
+            response = (
+                matched_frame
+                if matched_frame is not None
+                else bytes(self._notification_data)
+            )
+            if not response:
                 _LOGGER.warning(
                     "[%s] Timeout waiting for response (reg=%s, dev_id=%s)",
                     _obfuscate_mac(self.mac_address),
@@ -386,17 +410,12 @@ class PersistentBLEConnection:
                 )
                 return None
 
-            # Wait a bit more for fragmented responses
-            await asyncio.sleep(0.3)
-
-            response = bytes(self._notification_data)
-            if response:
-                _LOGGER.debug(
-                    "[%s] Response (%s bytes): %s",
-                    _obfuscate_mac(self.mac_address),
-                    len(response),
-                    response.hex(),
-                )
+            _LOGGER.debug(
+                "[%s] Response (%s bytes): %s",
+                _obfuscate_mac(self.mac_address),
+                len(response),
+                response.hex(),
+            )
 
             return response if len(response) >= 5 else None
 
@@ -463,7 +482,12 @@ class PersistentBLEConnection:
                         error_code,
                     )
                     modbus_error_count += 1
-                elif validate_modbus_response(response, config.device_id):
+                elif validate_modbus_response(
+                    response,
+                    config.device_id,
+                    expected_function=0x03,
+                    expected_byte_count=reg_info["words"] * 2,
+                ):
                     parsed = parse_response(
                         device_type_enum, reg_info["register"], response
                     )

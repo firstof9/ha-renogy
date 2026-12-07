@@ -77,6 +77,8 @@ class DataValidator:
     Maintains history of last known good values and rejection logs.
     """
 
+    STEP_CHANGE_CONFIRMATIONS = 3
+
     def __init__(
         self,
         device_name: str,
@@ -93,6 +95,7 @@ class DataValidator:
         self.device_name = device_name
         self.device_type = device_type
         self._last_good_values: dict[str, float] = {}
+        self._pending_spikes: dict[str, list[float]] = {}
         self._rejection_log: list[dict[str, Any]] = []
         self._max_rejection_log = 100
 
@@ -137,10 +140,29 @@ class DataValidator:
                 last_value = self._last_good_values[key]
                 change = abs(value - last_value)
                 if change > max_change:
-                    rejection_reason = (
-                        f"spike_detected (value={value}, last={last_value}, "
-                        f"change={change:.2f}, max_change={max_change})"
-                    )
+                    pending = self._pending_spikes.get(key, [])
+                    if pending and abs(value - pending[-1]) <= max_change:
+                        pending.append(value)
+                    else:
+                        pending = [value]
+
+                    if len(pending) >= self.STEP_CHANGE_CONFIRMATIONS:
+                        _LOGGER.info(
+                            "[%s] Accepted step change for %s: %s -> %s "
+                            "after %s consistent readings",
+                            self.device_name,
+                            key,
+                            last_value,
+                            value,
+                            len(pending),
+                        )
+                        self._pending_spikes.pop(key, None)
+                    else:
+                        self._pending_spikes[key] = pending
+                        rejection_reason = (
+                            f"spike_detected (value={value}, last={last_value}, "
+                            f"change={change:.2f}, max_change={max_change})"
+                        )
 
             if rejection_reason:
                 rejection = {
@@ -164,6 +186,7 @@ class DataValidator:
                 if key in self._last_good_values:
                     validated[key] = self._last_good_values[key]
             else:
+                self._pending_spikes.pop(key, None)
                 self._last_good_values[key] = value
 
         return validated, rejections

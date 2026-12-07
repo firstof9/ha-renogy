@@ -169,3 +169,40 @@ async def test_log_truncation():
     stats = validator.get_rejection_stats()
     assert stats["total_rejections"] == 100
     assert len(validator._rejection_log) == 100
+
+
+async def test_validate_step_change_accepted_after_three_consistent_readings():
+    """Test legitimate step change is accepted after 3 consistent readings."""
+    validator = DataValidator("Controller", "controller")
+
+    # Initial baseline: PV voltage at 0V (night)
+    validated, rejections = validator.validate_data({"pv_voltage": 0.0})
+    assert validated["pv_voltage"] == 0.0
+    assert not rejections
+
+    # Sunrise step change > max_change (50V): first two readings rejected
+    validated, rejections = validator.validate_data({"pv_voltage": 75.0})
+    assert validated["pv_voltage"] == 0.0
+    assert len(rejections) == 1
+
+    validated, rejections = validator.validate_data({"pv_voltage": 76.0})
+    assert validated["pv_voltage"] == 0.0
+    assert len(rejections) == 1
+
+    # Third consistent reading accepts the new level
+    validated, rejections = validator.validate_data({"pv_voltage": 77.0})
+    assert validated["pv_voltage"] == 77.0
+    assert not rejections
+    assert validator._last_good_values["pv_voltage"] == 77.0
+
+
+async def test_validate_inconsistent_spikes_never_accepted():
+    """Test erratic spikes do not trigger step-change acceptance."""
+    validator = DataValidator("Controller", "controller")
+    validator.validate_data({"pv_voltage": 0.0})
+
+    # Jump to 70, then 140 (diff 70 > 50, resets pending), then 75 (diff 65 > 50, resets)
+    for val in (70.0, 140.0, 75.0):
+        validated, rejections = validator.validate_data({"pv_voltage": val})
+        assert validated["pv_voltage"] == 0.0
+        assert len(rejections) == 1

@@ -186,13 +186,18 @@ def check_modbus_error(data: bytes) -> int | None:
 
 
 def validate_modbus_response(
-    data: bytes, expected_device_id: int | None = None
+    data: bytes,
+    expected_device_id: int | None = None,
+    expected_function: int | None = None,
+    expected_byte_count: int | None = None,
 ) -> bool:
     """Validate a Modbus response frame.
 
     Args:
         data: Response data.
         expected_device_id: Expected device ID (optional).
+        expected_function: Expected Modbus function code (optional).
+        expected_byte_count: Expected payload byte count (optional).
 
     Returns:
         True if response is valid.
@@ -220,31 +225,89 @@ def validate_modbus_response(
         )
         return False
 
-    # Validate CRC
-    if len(data) >= 5:
-        byte_count = data[2]
-        expected_len = 3 + byte_count + 2
-        if len(data) < expected_len:
-            _LOGGER.warning(
-                "Response incomplete: got %s, expected %s", len(data), expected_len
-            )
-            return False
+    # Verify function code if expected
+    if expected_function is not None and data[1] != expected_function:
+        _LOGGER.warning(
+            "Unexpected function code: got %s, expected %s",
+            data[1],
+            expected_function,
+        )
+        return False
 
-        # Verify CRC
-        payload = data[: expected_len - 2]
-        received_crc = (data[expected_len - 1] << 8) | data[expected_len - 2]
-        crc_low, crc_high = modbus_crc16(payload)
-        calculated_crc = (crc_high << 8) | crc_low
+    # Validate CRC and byte count
+    byte_count = data[2]
+    if expected_byte_count is not None and byte_count != expected_byte_count:
+        _LOGGER.warning(
+            "Unexpected byte count: got %s, expected %s",
+            byte_count,
+            expected_byte_count,
+        )
+        return False
 
-        if received_crc != calculated_crc:
-            _LOGGER.warning(
-                "CRC mismatch: received=%s, calculated=%s",
-                hex(received_crc),
-                hex(calculated_crc),
-            )
-            return False
+    expected_len = 3 + byte_count + 2
+    if len(data) < expected_len:
+        _LOGGER.warning(
+            "Response incomplete: got %s, expected %s", len(data), expected_len
+        )
+        return False
+
+    # Verify CRC
+    payload = data[: expected_len - 2]
+    received_crc = (data[expected_len - 1] << 8) | data[expected_len - 2]
+    crc_low, crc_high = modbus_crc16(payload)
+    calculated_crc = (crc_high << 8) | crc_low
+
+    if received_crc != calculated_crc:
+        _LOGGER.warning(
+            "CRC mismatch: received=%s, calculated=%s",
+            hex(received_crc),
+            hex(calculated_crc),
+        )
+        return False
 
     return True
+
+
+def extract_matching_modbus_frame(
+    buffer: bytes,
+    device_id: int,
+    function_code: int,
+    word_count: int,
+) -> bytes | None:
+    """Scan a buffer for a complete Modbus frame matching the request.
+
+    Skips any leading stale/late bytes from a previously timed-out request.
+    Matches either a normal response (with expected byte count and valid CRC)
+    or a Modbus error response (with valid CRC).
+    """
+    expected_byte_count = word_count * 2
+    expected_len = 3 + expected_byte_count + 2
+    buf_len = len(buffer)
+
+    for start in range(buf_len - 4):
+        if buffer[start] != device_id:
+            continue
+
+        func = buffer[start + 1]
+        # Check for Modbus error frame (5 bytes)
+        if func == (function_code | 0x80) and start + 5 <= buf_len:
+            candidate = buffer[start : start + 5]
+            crc_low, crc_high = modbus_crc16(candidate[:3])
+            if candidate[3] == crc_low and candidate[4] == crc_high:
+                return candidate
+
+        # Check for normal response frame
+        if (
+            func == function_code
+            and buffer[start + 2] == expected_byte_count
+            and start + expected_len <= buf_len
+        ):
+            candidate = buffer[start : start + expected_len]
+            crc_low, crc_high = modbus_crc16(candidate[:-2])
+            if candidate[-2] == crc_low and candidate[-1] == crc_high:
+                return candidate
+
+    return None
 
 
 def format_mac_address(mac: str) -> str:
