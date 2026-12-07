@@ -16,6 +16,8 @@ DIAG_RESULTS = {
         "connection": "Hub",
         "serial": "**REDACTED**",
         "model": "RSHGWSN-W02W-G1",
+        "category": "Renogy ONE Core",
+        "addTime": 1733682329000,
         "data": {},
     },
     "12345678901": {
@@ -28,6 +30,8 @@ DIAG_RESULTS = {
         "connection": "RS485",
         "serial": "",
         "model": "RINVTPGH110111S",
+        "category": "Inverter",
+        "addTime": 1733682329000,
         "data": {
             "auxiliaryBatteryTemperature": (None, "°C"),
             "acOutputHz": (60.0, "Hz"),
@@ -60,6 +64,8 @@ DIAG_RESULTS = {
         "connection": "Bluetooth",
         "serial": "",
         "model": "RNG-CTRL-RVR40",
+        "category": "Controller",
+        "addTime": 1733944178000,
         "data": {
             "auxiliaryBatteryTemperature": (2.0, "°C"),
             "totalKwhGenerated": (449358.03125, "KWh"),
@@ -89,6 +95,8 @@ DIAG_RESULTS = {
         "connection": "RS485",
         "serial": "",
         "model": "RBT100LFP12SH-G1",
+        "category": "Battery",
+        "addTime": 1733944293000,
         "data": {
             "averageTemperature": (-3, "°C"),
             "presentCapacity": (54.518002, "Ah"),
@@ -110,6 +118,8 @@ DIAG_RESULTS = {
         "connection": "RS485",
         "serial": "",
         "model": "LI-ION-BATTERY",
+        "category": "Battery",
+        "addTime": 1733944300000,
         "data": {
             "batteryType": (4, ""),
         },
