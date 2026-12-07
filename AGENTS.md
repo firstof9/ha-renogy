@@ -22,9 +22,12 @@ custom_components/renogy/
 ├── ble_parsers.py       # Modbus register definitions & parsing logic for controllers, batteries, inverters
 ├── ble_validator.py     # Spike detection and data validation for incoming controller telemetry
 ├── ble_utils.py         # Modbus RTU frame building, CRC16 calculation, and byte/temperature conversions
+├── services.yaml        # Service definitions (e.g. renogy.get_history_data)
 ├── strings.json         # English source translation strings for config & options flows
 └── translations/        # Translated strings (en.json, etc.)
 ```
+
+Documentation for the project site lives in `docs/index.html` (deployed to GitHub Pages).
 
 ## Environment & toolchain
 
@@ -36,8 +39,8 @@ custom_components/renogy/
 ### Local commands
 
 ```bash
-# Run tests using uv
-uv run --with-requirements requirements_test.txt pytest
+# Run tests using uv (use Python >=3.14.2 for latest Home Assistant)
+uv run --python ">=3.14.2" --with-requirements requirements_test.txt pytest
 
 # Run tests via tox
 uv tool run --with tox-uv --with tox-gh-actions tox
@@ -46,6 +49,10 @@ uv tool run --with tox-uv --with tox-gh-actions tox
 uv run prek run --all-files
 # or
 pre-commit run --all-files
+
+# Run documentation linters (HTML & Markdown)
+npx --yes html-validate docs/*.html
+npx --yes markdownlint-cli2 "README.md" "CONTRIBUTING.md" "AGENTS.md"
 ```
 
 ## Architectural notes
@@ -86,3 +93,4 @@ pre-commit run --all-files
 - **Modifying BLE parsers or registers**: Update `CONTROLLER_REGISTERS`, `BATTERY_REGISTERS`, or `INVERTER_REGISTERS` in `ble_parsers.py` with corresponding test fixtures in `tests/test_parsers.py`.
 - **Validation limits**: Ensure any new numerical sensor limits in `_CONTROLLER_BASE_LIMITS` (`ble_validator.py`) accommodate all supported hardware configurations without rejecting valid data.
 - **Always run tests**: Verify changes pass with `pytest tests/` before opening a pull request.
+- **Documentation & PRs**: Update `docs/index.html` for user-facing changes, follow `.github/pull_request_template.md`, and use Conventional Commits for PR titles (enforced by `.github/workflows/pr-linting.yaml`).
