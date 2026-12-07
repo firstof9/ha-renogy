@@ -53,6 +53,7 @@ PLATFORMS = [
 ]
 USER_AGENT = "Home Assistant"
 MANAGER = "manager"
+SERVICE_GET_HISTORY_DATA = "get_history_data"
 
 # Mapping from BLE parser keys to HA sensor keys
 BLE_TO_HA_KEY_MAP: Final[dict[str, str]] = {

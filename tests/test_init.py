@@ -721,3 +721,160 @@ async def test_ble_setup_with_custom_scan_interval_and_reload(hass):
 
         coordinator_reloaded = entry.runtime_data.coordinator
         assert coordinator_reloaded.update_interval == timedelta(seconds=90)
+
+
+async def test_service_get_history_data_success(
+    hass, mock_api, device_registry: dr.DeviceRegistry
+):
+    """Test renogy.get_history_data service returns history for a cloud device."""
+    from custom_components.renogy.const import SERVICE_GET_HISTORY_DATA
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data=CONFIG_DATA,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    device = next(
+        (
+            dev
+            for dev in dr.async_entries_for_config_entry(
+                device_registry, entry.entry_id
+            )
+            if (DOMAIN, "12345678902") in dev.identifiers
+        ),
+        None,
+    )
+    assert device is not None
+
+    expected_history = [{"day": 1, "generation": 1.2}]
+    with patch.object(
+        entry.runtime_data.manager,
+        "get_history_data",
+        new=AsyncMock(return_value=expected_history),
+    ) as mock_history:
+        response = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {
+                "device_id": device.id,
+                "year": 2026,
+                "month": 12,
+                "utc_offset_hours": -7,
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+        assert response == {
+            "device_id": "12345678902",
+            "history": expected_history,
+        }
+        mock_history.assert_awaited_once_with(
+            "12345678902", 2026, 12, utc_offset_hours=-7
+        )
+
+        # Call without explicit utc_offset_hours to test default timezone offset path
+        response_default = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {
+                "device_id": device.id,
+                "year": 2026,
+                "month": 11,
+            },
+            blocking=True,
+            return_response=True,
+        )
+        assert response_default["device_id"] == "12345678902"
+
+
+async def test_service_get_history_data_errors(
+    hass, mock_api, device_registry: dr.DeviceRegistry
+):
+    """Test renogy.get_history_data error handling."""
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+    from custom_components.renogy.const import SERVICE_GET_HISTORY_DATA
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=DEVICE_NAME,
+        data=CONFIG_DATA,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    # 1. Unknown HA device ID
+    with pytest.raises(ServiceValidationError, match="not found"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {"device_id": "nonexistent", "year": 2026, "month": 12},
+            blocking=True,
+            return_response=True,
+        )
+
+    # 2. Non-Renogy device
+    other_entry = MockConfigEntry(domain="other", title="Other", data={})
+    other_entry.add_to_hass(hass)
+    other_device = device_registry.async_get_or_create(
+        config_entry_id=other_entry.entry_id,
+        identifiers={("other", "dev1")},
+        name="Other Device",
+    )
+    with pytest.raises(ServiceValidationError, match="not a Renogy device"):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {"device_id": other_device.id, "year": 2026, "month": 12},
+            blocking=True,
+            return_response=True,
+        )
+
+    # 3. Device whose manager does not support get_history_data (e.g. BLE)
+    device = next(
+        (
+            dev
+            for dev in dr.async_entries_for_config_entry(
+                device_registry, entry.entry_id
+            )
+            if (DOMAIN, "12345678902") in dev.identifiers
+        ),
+        None,
+    )
+    assert device is not None
+    original_manager = entry.runtime_data.manager
+    entry.runtime_data.manager = object()
+    with pytest.raises(
+        ServiceValidationError, match="does not support cloud history data"
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {"device_id": device.id, "year": 2026, "month": 12},
+            blocking=True,
+            return_response=True,
+        )
+    entry.runtime_data.manager = original_manager
+
+    # 4. API exception -> HomeAssistantError
+    with (
+        patch.object(
+            entry.runtime_data.manager,
+            "get_history_data",
+            new=AsyncMock(side_effect=RuntimeError("API down")),
+        ),
+        pytest.raises(HomeAssistantError, match="Failed to fetch history data"),
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_HISTORY_DATA,
+            {"device_id": device.id, "year": 2026, "month": 12},
+            blocking=True,
+            return_response=True,
+        )
