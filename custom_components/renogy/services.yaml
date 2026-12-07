@@ -1,0 +1,41 @@
+get_history_data:
+  name: Get history data
+  description: Fetch monthly historical telemetry data for a Renogy cloud device.
+  fields:
+    device_id:
+      name: Device
+      description: The Renogy cloud device to fetch history for.
+      required: true
+      selector:
+        device:
+          integration: renogy
+    year:
+      name: Year
+      description: Four-digit year to query (e.g. 2026).
+      required: true
+      example: 2026
+      selector:
+        number:
+          min: 2000
+          max: 2100
+          mode: box
+    month:
+      name: Month
+      description: Month number to query (1-12).
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    utc_offset_hours:
+      name: UTC offset (hours)
+      description: Optional UTC offset in hours (-12 to 14). Defaults to Home Assistant's local timezone offset.
+      required: false
+      example: -7
+      selector:
+        number:
+          min: -12
+          max: 14
+          mode: box

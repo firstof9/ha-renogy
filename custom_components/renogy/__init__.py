@@ -8,13 +8,25 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+import voluptuous as vol
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_SCAN_INTERVAL
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+)
+from homeassistant.exceptions import (
+    ConfigEntryNotReady,
+    HomeAssistantError,
+    ServiceValidationError,
+)
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 from renogyapi import Renogy as api
 from renogyapi.exceptions import RateLimit
 
@@ -33,10 +45,22 @@ from .const import (
     DOMAIN,
     ISSUE_URL,
     PLATFORMS,
+    SERVICE_GET_HISTORY_DATA,
     VERSION,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+SERVICE_GET_HISTORY_DATA_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_DEVICE_ID): cv.string,
+        vol.Required("year"): vol.All(vol.Coerce(int), vol.Range(min=2000, max=2100)),
+        vol.Required("month"): vol.All(vol.Coerce(int), vol.Range(min=1, max=12)),
+        vol.Optional("utc_offset_hours"): vol.All(
+            vol.Coerce(int), vol.Range(min=-12, max=14)
+        ),
+    }
+)
 
 
 @dataclass
@@ -60,13 +84,94 @@ async def async_setup(  # pylint: disable-next=unused-argument
     hass: HomeAssistant, config_entry: ConfigEntry
 ) -> bool:
     """Disallow configuration via YAML."""
+    _async_register_services(hass)
     return True
+
+
+def _async_register_services(hass: HomeAssistant) -> None:
+    """Register Renogy domain services."""
+    if hass.services.has_service(DOMAIN, SERVICE_GET_HISTORY_DATA):
+        return
+
+    async def async_handle_get_history_data(call: ServiceCall) -> ServiceResponse:
+        """Handle the get_history_data service call."""
+        ha_device_id: str = call.data[CONF_DEVICE_ID]
+        year: int = call.data["year"]
+        month: int = call.data["month"]
+
+        if "utc_offset_hours" in call.data:
+            utc_offset_hours: int = call.data["utc_offset_hours"]
+        else:
+            offset = dt_util.now().utcoffset()
+            utc_offset_hours = int(offset.total_seconds() // 3600) if offset else 0
+
+        device_registry = dr.async_get(hass)
+        device_entry = device_registry.async_get(ha_device_id)
+        if device_entry is None:
+            raise ServiceValidationError(f"Device '{ha_device_id}' not found")
+
+        renogy_device_id = next(
+            (
+                identifier[1]
+                for identifier in device_entry.identifiers
+                if identifier[0] == DOMAIN
+            ),
+            None,
+        )
+        if renogy_device_id is None:
+            raise ServiceValidationError(
+                f"Device '{ha_device_id}' is not a Renogy device"
+            )
+
+        manager = None
+        for entry_id in device_entry.config_entries:
+            entry = hass.config_entries.async_get_entry(entry_id)
+            if (
+                entry is not None
+                and entry.domain == DOMAIN
+                and entry.state is ConfigEntryState.LOADED
+                and hasattr(entry, "runtime_data")
+                and entry.runtime_data is not None
+            ):
+                manager = entry.runtime_data.manager
+                break
+
+        if manager is None or not hasattr(manager, "get_history_data"):
+            raise ServiceValidationError(
+                f"Device '{ha_device_id}' does not support cloud history data"
+            )
+
+        try:
+            history = await manager.get_history_data(
+                renogy_device_id,
+                year,
+                month,
+                utc_offset_hours=utc_offset_hours,
+            )
+        except Exception as err:
+            raise HomeAssistantError(
+                f"Failed to fetch history data for device '{renogy_device_id}': {err}"
+            ) from err
+
+        return {
+            "device_id": renogy_device_id,
+            "history": history,
+        }
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_HISTORY_DATA,
+        async_handle_get_history_data,
+        schema=SERVICE_GET_HISTORY_DATA_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
 
 
 async def async_setup_entry(
     hass: HomeAssistant, config_entry: RenogyConfigEntry
 ) -> bool:
     """Set up is called when Home Assistant is loading our component."""
+    _async_register_services(hass)
     _LOGGER.info(
         "Version %s is starting, if you have any issues please report them here: %s",
         VERSION,
