@@ -14,6 +14,7 @@ from custom_components.renogy.ble_parsers import (
     parse_controller_device_info,
     parse_controller_faults,
     parse_controller_historical,
+    parse_controller_settings,
     parse_inverter_device_info,
     parse_inverter_main_status,
     parse_inverter_pv_info,
@@ -63,6 +64,27 @@ def test_parse_controller_device_id():
 
     # Short
     assert parse_controller_device_id(b"", offset) == {}
+
+
+def test_parse_controller_settings():
+    """Test parse_controller_settings (0xE002-0xE004)."""
+    offset = 3
+    # Short data
+    assert parse_controller_settings(b"\x00" * 4, offset) == {}
+
+    data = create_buffer(6, offset)
+    set_bytes(data, offset, 200, 2)  # 200 Ah nominal capacity
+    data[offset + 2] = 24  # 24V system voltage
+    set_bytes(data, offset + 4, 4, 2)  # lithium
+    result = parse_controller_settings(bytes(data), offset)
+    assert result["nominal_battery_capacity"] == 200
+    assert result["system_voltage"] == 24
+    assert result["battery_type"] == "lithium"
+
+    # Auto system voltage (0xFF)
+    data[offset + 2] = 0xFF
+    result_auto = parse_controller_settings(bytes(data), offset)
+    assert result_auto["system_voltage"] == "auto"
 
 
 def test_parse_controller_battery_type():
@@ -168,9 +190,9 @@ def test_parse_battery_alarm_info():
     offset = 3
     # Need offset + 20
     data = create_buffer(20, offset)
-    # Status3 (Warnings) at offset + 16 (2 bytes)
+    # Status2 (Warnings in bits 0-7) at offset + 14 (2 bytes)
     # Bit 0: cell_low_voltage
-    set_bytes(data, offset + 16, 0x01, 2)
+    set_bytes(data, offset + 14, 0x01, 2)
 
     result = parse_battery_alarm_info(bytes(data), offset)
     assert "cell_low_voltage" in result["warnings"]
@@ -600,12 +622,11 @@ def test_parse_battery_alarm_info_coverage():
     # 2 bytes big endian. Bit 0 is lowest bit -> data[offset+13]
     data[offset + 13] = 0x01
 
-    # Status2 (offset+14, 2 bytes) -> effective_charge (bit 15)
-    # Bit 15 is highest bit -> data[offset+14]
+    # Status2 (offset+14, 2 bytes) -> effective_charge (bit 15) + cell_low_voltage (bit 0)
     data[offset + 14] = 0x80
+    data[offset + 15] = 0x01
 
-    # Status3 (offset+16, 2 bytes) -> cell_low_voltage (bit 0)
-    # Bit 0 is lowest bit -> data[offset+17]
+    # Status3 (offset+16, 2 bytes) -> cell_1_voltage_error (bit 0)
     data[offset + 17] = 0x01
 
     result = parse_battery_alarm_info(bytes(data))
@@ -616,6 +637,7 @@ def test_parse_battery_alarm_info_coverage():
     assert "short_circuit" in result["protection_alarms"]
     assert result["effective_charge"] is True
     assert "cell_low_voltage" in result["warnings"]
+    assert "cell_1_voltage_error" in result["warnings"]
 
 
 # =================================================================================
@@ -717,25 +739,19 @@ def test_parse_battery_alarm_more_coverage():
     # data[offset+7] is low byte
     data[offset + 7] = 0x01
 
-    # Other Alarms (offset+8, 4 bytes)
-    # bms_board_temp (bits 0-1) -> 1 (low)
-    # data[offset+11] is low byte
-    data[offset + 11] = 0x01
+    # Other Alarms (offset+8, 4 bytes): bits 31-18
+    # bms_board_temp is bits 30-31 -> code 1 (low) = 0x40 in data[offset+8]
+    data[offset + 8] = 0x40
 
-    # Warnings (offset+16, 2 bytes)
-    # cell_11_voltage_error -> bit 8 -> (index 0 of range(8) loop starting at bit 8)
-    # Actually code:
-    # for i in range(8): if status3 & (1 << (8 + i)): ...
-    # i=0 -> bit 8.
-    # Status3 is offset+16 (high), offset+17 (low).
-    # Bit 8 is the lowest bit of the high byte -> data[offset+16] & 0x01
+    # Status3 (offset+16, 2 bytes): bit n = cell n+1 voltage error
+    # cell_9_voltage_error -> bit 8 -> data[offset+16] = 0x01
     data[offset + 16] = 0x01
 
     result = parse_battery_alarm_info(bytes(data))
 
     assert "cell_1_undertemp" in result["cell_temperature_alarms"]
     assert "bms_board_temp_low" in result["protection_alarms"]
-    assert "cell_11_voltage_error" in result["warnings"]
+    assert "cell_9_voltage_error" in result["warnings"]
 
 
 def test_parse_inverter_main_status_low_faults_and_power():
@@ -791,25 +807,15 @@ def test_parse_battery_alarm_remaining_variants():
     # Bits 0-3: 11 10 -> 0x0E
     data[offset + 7] = 0x0E
 
-    # other_alarm (offset + 8, 4 bytes)
-    # bms_board_temp (bits 0-1) -> code variant already test?
-    # Let's set different positions to be sure.
-    # bms_board_temp is checked twice (pos 0 and 2)?
-    # Register 5104-5105 bits mapping:
-    # bit 0-1: name1, bit 2-3: name1 (again?), etc.
-    # Wait, the parser loop:
-    # 382: ("bms_board_temp", 0),
-    # 383: ("bms_board_temp", 2),
-    # This might be how it's defined in the protocol.
-
-    # Let's set variant 2 (high) for pos 0 and variant 3 (alarm) for pos 2
-    # Bits 0-3: 11 10 -> 0x0E
-    # data[offset+11] is low byte of 4-byte other_alarm
-    data[offset + 11] = 0x0E
+    # other_alarm (offset + 8, 4 bytes): bits 31-18
+    # bms_board_temp (bits 30-31) -> 2 (high) = 10 << 6 = 0x80
+    # env_temp_1 (bits 28-29) -> 3 (alarm) = 11 << 4 = 0x30
+    # data[offset+8] = 0xB0
+    data[offset + 8] = 0xB0
 
     result = parse_battery_alarm_info(bytes(data))
 
     assert "cell_1_overtemp" in result["cell_temperature_alarms"]
     assert "cell_2_temp_alarm" in result["cell_temperature_alarms"]
     assert "bms_board_temp_high" in result["protection_alarms"]
-    assert "bms_board_temp_alarm" in result["protection_alarms"]
+    assert "env_temp_1_alarm" in result["protection_alarms"]

@@ -91,7 +91,7 @@ CONTROLLER_REGISTERS = [
     {"name": "device_id", "register": 26, "words": 1},
     {"name": "charging_info", "register": 256, "words": 34},
     {"name": "faults", "register": 289, "words": 2},
-    {"name": "battery_type", "register": 57348, "words": 1},
+    {"name": "settings", "register": 57346, "words": 3},
     {"name": "historical", "register": 60000, "words": 21},
 ]
 
@@ -188,6 +188,18 @@ def parse_controller_charging_info(data: bytes, offset: int = 3) -> dict[str, An
         result["controller_faults"] = bytes_to_int(data, offset + 66, 2)
 
     return result
+
+
+def parse_controller_settings(data: bytes, offset: int = 3) -> dict[str, Any]:
+    """Parse controller settings (registers 57346-57348 / 0xE002-0xE004)."""
+    if len(data) < offset + 6:
+        return {}
+    system_voltage = data[offset + 2]
+    result: dict[str, Any] = {
+        "nominal_battery_capacity": bytes_to_int(data, offset, 2),
+        "system_voltage": "auto" if system_voltage == 0xFF else system_voltage,
+    }
+    return {**result, **parse_controller_battery_type(data, offset + 4)}
 
 
 def parse_controller_battery_type(data: bytes, offset: int = 3) -> dict[str, Any]:
@@ -385,23 +397,16 @@ def parse_battery_alarm_info(data: bytes, offset: int = 3) -> dict[str, Any]:
         {1: "undertemp", 2: "overtemp", 3: "temp_alarm"},
     )
 
-    # Registers 5104-5105: Other Alarm Info
+    # Registers 5104-5105: Other Alarm Info (bits 31-18 per BMS protocol V1.7)
     other_alarm = bytes_to_int(data, offset + 8, 4)
     alarm_names = [
-        ("bms_board_temp", 0),
-        ("bms_board_temp", 2),
-        ("env_temp_1", 4),
-        ("env_temp_1", 6),
-        ("env_temp_2", 8),
-        ("env_temp_2", 10),
-        ("heater_temp_1", 12),
-        ("heater_temp_1", 14),
-        ("heater_temp_2", 16),
-        ("heater_temp_2", 18),
+        ("bms_board_temp", 30),
+        ("env_temp_1", 28),
+        ("env_temp_2", 26),
+        ("heater_temp_1", 24),
+        ("heater_temp_2", 22),
         ("charge_current", 20),
-        ("charge_current", 22),
-        ("discharge_current", 24),
-        ("discharge_current", 26),
+        ("discharge_current", 18),
     ]
     result["protection_alarms"].extend(
         _extract_2bit_alarms(
@@ -434,7 +439,7 @@ def parse_battery_alarm_info(data: bytes, offset: int = 3) -> dict[str, Any]:
     result["discharge_mosfet"] = "on" if status1 & (1 << 2) else "off"
     result["charge_mosfet"] = "on" if status1 & (1 << 1) else "off"
 
-    # Register 5107: Status2
+    # Register 5107: Status2 (status flags + bits 0-7 warnings per BMS V1.6+)
     status2 = bytes_to_int(data, offset + 14, 2)
     result["effective_charge"] = bool(status2 & (1 << 15))
     result["effective_discharge"] = bool(status2 & (1 << 14))
@@ -442,9 +447,7 @@ def parse_battery_alarm_info(data: bytes, offset: int = 3) -> dict[str, Any]:
     result["fully_charged"] = bool(status2 & (1 << 11))
     result["buzzer_on"] = bool(status2 & (1 << 8))
 
-    # Register 5108: Status3 (Warnings)
-    status3 = bytes_to_int(data, offset + 16, 2)
-    warning_map_low = {
+    warning_map_status2 = {
         7: "discharge_high_temp",
         6: "discharge_low_temp",
         5: "charge_high_temp",
@@ -453,9 +456,13 @@ def parse_battery_alarm_info(data: bytes, offset: int = 3) -> dict[str, Any]:
         2: "module_low_voltage",
         1: "cell_high_voltage",
         0: "cell_low_voltage",
-        **{8 + i: f"cell_{11 + i}_voltage_error" for i in range(8)},
     }
-    result["warnings"] = _extract_bit_flags(status3, warning_map_low)
+    result["warnings"] = _extract_bit_flags(status2, warning_map_status2)
+
+    # Register 5108: Status3 (bit n = cell n+1 voltage error)
+    status3 = bytes_to_int(data, offset + 16, 2)
+    cell_error_map = {i: f"cell_{i + 1}_voltage_error" for i in range(16)}
+    result["warnings"].extend(_extract_bit_flags(status3, cell_error_map))
 
     # Register 5109: Charge/Discharge Status
     status4 = bytes_to_int(data, offset + 18, 2)
@@ -718,6 +725,7 @@ PARSERS = {
         26: parse_controller_device_id,
         256: parse_controller_charging_info,
         289: parse_controller_faults,
+        57346: parse_controller_settings,
         57348: parse_controller_battery_type,
         60000: parse_controller_historical,
     },
