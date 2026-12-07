@@ -87,12 +87,11 @@ CONTROLLER_BATTERY_TYPE = {
 }
 
 CONTROLLER_REGISTERS = [
-    {"name": "device_info", "register": 12, "words": 8},
-    {"name": "device_id", "register": 26, "words": 1},
+    {"name": "device_info", "register": 12, "words": 8, "once": True},
+    {"name": "device_id", "register": 26, "words": 1, "once": True},
     {"name": "charging_info", "register": 256, "words": 34},
     {"name": "faults", "register": 289, "words": 2},
     {"name": "settings", "register": 57346, "words": 3},
-    {"name": "historical", "register": 60000, "words": 21},
 ]
 
 
@@ -294,7 +293,7 @@ BATTERY_REGISTERS = [
     {"name": "temp_info", "register": 5017, "words": 17},
     {"name": "battery_info", "register": 5042, "words": 8},
     {"name": "status_info", "register": 5100, "words": 10},
-    {"name": "device_info", "register": 5122, "words": 8},
+    {"name": "device_info", "register": 5122, "words": 8, "once": True},
 ]
 
 
@@ -531,7 +530,7 @@ INVERTER_OUTPUT_PRIORITY = {
 
 INVERTER_REGISTERS = [
     {"name": "main_status", "register": 4000, "words": 10},
-    {"name": "device_info", "register": 4303, "words": 24},
+    {"name": "device_info", "register": 4303, "words": 24, "once": True},
     {"name": "pv_info", "register": 4327, "words": 7},
     {"name": "settings_status", "register": 4398, "words": 20},
     {"name": "settings", "register": 4441, "words": 4},

@@ -970,3 +970,47 @@ async def test_poll_device_modbus_error_partial(caplog):
 
             # Should NOT log "All register groups" since only 1 of 2 failed
             assert "All 2 register groups returned Modbus errors" not in caplog.text
+
+
+async def test_poll_device_caches_static_registers(hass):
+    """Test that register groups marked once=True are read once and cached."""
+    config = DeviceConfig("dev1", "AA:BB:CC:DD:EE:FF", "controller", 255)
+    conn = PersistentBLEConnection(hass, "AA:BB:CC:DD:EE:FF", [config])
+
+    read_calls: list[int] = []
+
+    async def mock_read(device_id, register, word_count):
+        read_calls.append(register)
+        return b"\xff\x03\x02\x00\x00\x00\x00"
+
+    def mock_parse(device_type, register, response):
+        if register == 12:
+            return {"model": "RNG-CTRL-RVR40"}
+        return {"battery_voltage": 13.2}
+
+    with (
+        patch(
+            "custom_components.renogy.ble_client.get_registers_for_device",
+            return_value=[
+                {"name": "device_info", "register": 12, "words": 8, "once": True},
+                {"name": "charging_info", "register": 256, "words": 34},
+            ],
+        ),
+        patch.object(conn, "read_registers", side_effect=mock_read),
+        patch(
+            "custom_components.renogy.ble_client.validate_modbus_response",
+            return_value=True,
+        ),
+        patch(
+            "custom_components.renogy.ble_client.parse_response",
+            side_effect=mock_parse,
+        ),
+    ):
+        first = await conn.poll_device(config)
+        second = await conn.poll_device(config)
+
+    assert first["model"] == "RNG-CTRL-RVR40"
+    assert second["model"] == "RNG-CTRL-RVR40"
+    assert second["battery_voltage"] == 13.2
+    # Register 12 (once=True) read only once; register 256 read on both polls
+    assert read_calls == [12, 256, 256]
