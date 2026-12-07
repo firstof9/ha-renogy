@@ -478,8 +478,12 @@ class BLEUpdateCoordinator(DataUpdateCoordinator):
             device_id = f"ble_{mac_address}"
 
             # Validate data (spike detection for controllers)
+            sys_voltage = raw_data.get("system_voltage")
             validated_data, rejections = self._validator.validate_device_data(
-                device_name, device_type, raw_data
+                device_name,
+                device_type,
+                raw_data,
+                system_voltage=sys_voltage if isinstance(sys_voltage, int) else 12,
             )
             if rejections:
                 _LOGGER.debug("Rejected %s values for %s", len(rejections), device_name)
