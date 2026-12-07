@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -119,8 +120,16 @@ class RenogySensor(CoordinatorEntity, SensorEntity):
     def native_value(self) -> Any:
         """Return the state of the sensor."""
         if self._type in self.coordinator.data[self._device_id]:
-            self.update_icon()
-            return self.coordinator.data[self._device_id][self._type]
+            raw_top = self.coordinator.data[self._device_id][self._type]
+            if self._type == "connection":
+                self.update_icon()
+            elif self._type == "addTime":
+                return (
+                    datetime.fromtimestamp(raw_top / 1000, tz=UTC)
+                    if isinstance(raw_top, int | float)
+                    else None
+                )
+            return raw_top
 
         data = self.coordinator.data[self._device_id].get("data")
         if data is None or self._type not in data:

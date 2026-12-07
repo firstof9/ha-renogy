@@ -136,6 +136,19 @@ SENSOR_TYPES: Final[dict[str, SensorEntityDescription]] = {
         icon="mdi:help",
         entity_category=EntityCategory.DIAGNOSTIC,
     ),
+    "category": SensorEntityDescription(
+        key="category",
+        name="Category",
+        icon="mdi:tag",
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
+    "addTime": SensorEntityDescription(
+        key="addTime",
+        name="Added Time",
+        icon="mdi:clock-outline",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        entity_category=EntityCategory.DIAGNOSTIC,
+    ),
     "auxiliaryBatteryTemperature": SensorEntityDescription(
         key="auxiliaryBatteryTemperature",
         name="AUX Battery Temperature",
