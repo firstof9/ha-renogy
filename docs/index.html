@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Renogy for Home Assistant (ha-renogy)</title>
+  <meta name="description" content="Home Assistant custom integration for Renogy solar controllers, batteries, inverters, and hubs via Cloud API and local Bluetooth Low Energy (BLE).">
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1c2128;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #f0883e;
+      --accent-hover: #ffa657;
+      --blue: #58a6ff;
+      --green: #3fb950;
+      --code-bg: #0b0f14;
+      --radius: 10px;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f6f8fa;
+        --surface: #ffffff;
+        --surface-alt: #f0f3f6;
+        --border: #d0d7de;
+        --text: #1f2328;
+        --muted: #656d76;
+        --accent: #d96b1f;
+        --accent-hover: #bc4c00;
+        --blue: #0969da;
+        --green: #1a7f37;
+        --code-bg: #f6f8fa;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--surface) 0%, var(--surface-alt) 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 3.5rem 1.5rem 3rem;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+    }
+
+    .pill.accent {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    header h1 {
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 0.75rem;
+    }
+
+    header p.lead {
+      max-width: 680px;
+      margin: 0 auto 1.75rem;
+      color: var(--muted);
+      font-size: 1.1rem;
+    }
+
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.75rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.7rem 1.35rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface-alt);
+      text-decoration: none;
+    }
+
+    nav.toc {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    nav.toc ul {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.25rem 1.25rem;
+      padding: 0.75rem 1rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    main {
+      padding: 2.5rem 0 4rem;
+    }
+
+    section {
+      margin-bottom: 3rem;
+    }
+
+    h2 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+      padding-bottom: 0.4rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      margin: 1.5rem 0 0.6rem;
+    }
+
+    p {
+      margin-bottom: 0.9rem;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+
+    .card h3 {
+      margin-top: 0;
+      margin-bottom: 0.45rem;
+      color: var(--accent);
+    }
+
+    .card p {
+      margin-bottom: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    ol, ul.list {
+      margin: 0.5rem 0 1rem 1.5rem;
+    }
+
+    ol li, ul.list li {
+      margin-bottom: 0.4rem;
+    }
+
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.15rem;
+      overflow-x: auto;
+      font-size: 0.88rem;
+      margin: 0.75rem 0 1.25rem;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: var(--surface-alt);
+      padding: 0.15em 0.35em;
+      border-radius: 4px;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.25rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.7rem 1rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 0.9rem 1.1rem;
+      margin: 1rem 0;
+      font-size: 0.94rem;
+    }
+
+    .callout ul.list {
+      margin-bottom: 0;
+    }
+
+    .cta-row-left {
+      justify-content: flex-start;
+      margin-top: 1rem;
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1rem;
+    }
+
+    figure.device-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin: 0;
+    }
+
+    figure.device-card figcaption {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.92rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    figure.device-card img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2rem 1.5rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="badge-row">
+        <span class="pill accent">Home Assistant Integration</span>
+        <span class="pill">Cloud API</span>
+        <span class="pill">Local Bluetooth LE</span>
+        <span class="pill">Energy &amp; Solar</span>
+      </div>
+      <h1>Renogy for Home Assistant</h1>
+      <p class="lead">
+        Monitor your Renogy solar charge controllers, LiFePO4 batteries, inverters, DC-DC chargers, and Renogy ONE / Core hubs directly in Home Assistant via the Cloud API or local Bluetooth Low Energy (BT-1 / BT-2).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://my.home-assistant.io/redirect/hacs_repository/?owner=firstof9&repository=ha-renogy&category=integration">
+          Add to Home Assistant Marketplace
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/firstof9/ha-renogy">
+          View on GitHub
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/firstof9/ha-renogy/issues">
+          Report an Issue
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Page sections">
+    <ul>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#installation">Installation</a></li>
+      <li><a href="#configuration">Configuration</a></li>
+      <li><a href="#services">Services</a></li>
+      <li><a href="#entities">Exposed Entities</a></li>
+      <li><a href="#protocols">Protocol Docs</a></li>
+      <li><a href="#community">Community</a></li>
+    </ul>
+  </nav>
+
+  <main class="container">
+    <section id="features">
+      <h2>Features</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Dual Connectivity</h3>
+          <p>Connect via the official Renogy Developer Cloud API (Renogy ONE / Core Hub) or locally over Bluetooth Low Energy using BT-1 / BT-2 modules.</p>
+        </div>
+        <div class="card">
+          <h3>BLE Auto-Discovery</h3>
+          <p>Automatically discovers nearby <code>BT-TH-*</code> adapters and probes Modbus registers to detect controllers, batteries, and inverters.</p>
+        </div>
+        <div class="card">
+          <h3>Spike Validation</h3>
+          <p>Built-in data validation filters erroneous BLE telemetry spikes from charge controllers while preserving last known good readings.</p>
+        </div>
+        <div class="card">
+          <h3>Historical Telemetry</h3>
+          <p>Query monthly historical data for cloud-connected devices using the <code>renogy.get_history_data</code> service action.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="installation">
+      <h2>Installation</h2>
+
+      <h3>Home Assistant Marketplace (Recommended)</h3>
+      <ol>
+        <li>Click <strong>Add to Home Assistant Marketplace</strong> above, or open the <strong>Marketplace</strong> in Home Assistant and add a custom repository.</li>
+        <li>Use the repository URL <code>https://github.com/firstof9/ha-renogy</code> with category <code>integration</code>.</li>
+        <li>Click <strong>Install</strong> and restart Home Assistant.</li>
+        <li>Navigate to <strong>Settings &rarr; Devices &amp; Services &rarr; + Add Integration</strong> and search for <strong>Renogy</strong>.</li>
+      </ol>
+
+      <h3>Manual Installation (non-Marketplace)</h3>
+      <div class="callout">
+        You probably do not want to do this! Use the Marketplace method above unless you know what you are doing and have a good reason to install manually.
+      </div>
+      <ol>
+        <li>Open the directory (folder) for your Home Assistant configuration (where you find <code>configuration.yaml</code>).</li>
+        <li>If you do not have a <code>custom_components</code> directory there, create it.</li>
+        <li>Inside <code>custom_components</code>, create a new folder called <code>renogy</code>.</li>
+        <li>Download <em>all</em> files from the <code>custom_components/renogy/</code> directory in this repository and place them in that folder.</li>
+        <li>Restart Home Assistant.</li>
+        <li>Go to <strong>Settings &rarr; Devices &amp; Services &rarr; + Add Integration</strong> and search for <strong>Renogy</strong>.</li>
+      </ol>
+    </section>
+
+    <section id="configuration">
+      <h2>Configuration</h2>
+      <p>All configuration is done through the Home Assistant UI.</p>
+
+      <h3>Obtaining Your Renogy API Keys (Cloud API)</h3>
+      <p>
+        You will require two keys to use the Cloud API integration, available from Renogy's developer platform at
+        <a href="https://platform.renogy.com/">platform.renogy.com</a>:
+      </p>
+      <ol>
+        <li>Log in, click on your name at the top right, and select <strong>API Key</strong>.</li>
+        <li>Click <strong>Create New Key</strong>.</li>
+        <li>The first key shown is your <strong>Secret Key</strong> (starts with <code>sk</code>). Copy and save it immediately &mdash; it is only shown once.</li>
+        <li>Click <strong>OK</strong> to view your <strong>Access Key</strong> (<code>ak</code>). You can view the <code>ak</code> key again later, but if you lose your <code>sk</code> key you will need to delete it and generate a new pair.</li>
+      </ol>
+      <div class="callout">
+        <strong>Important notes:</strong>
+        <ul class="list">
+          <li>You can create more than one set of keys if needed.</li>
+          <li>The email associated with your API account must match the email paired to your Renogy hub (check in hub settings).</li>
+          <li>Only devices paired to a Renogy hub (e.g. ONE / Core) are exposed via the Cloud API. Devices connected directly to the DC Home App via phone Bluetooth or older Renogy apps are not exposed &mdash; use the local <strong>Bluetooth (BLE)</strong> mode for those instead.</li>
+          <li>The Cloud API currently supports read-only monitoring.</li>
+        </ul>
+      </div>
+
+      <h3>Bluetooth (BLE) Hub Mode Device IDs</h3>
+      <p>When using <strong>Hub Mode</strong> (multiple devices connected to one BT-2 via a Communication Hub), use the following Modbus device IDs:</p>
+      <table>
+        <thead>
+          <tr>
+            <th>Device Type</th>
+            <th>Standalone</th>
+            <th>Hub Mode</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Charge Controller</td>
+            <td><code>255</code></td>
+            <td><code>96</code>, <code>97</code></td>
+          </tr>
+          <tr>
+            <td>Battery</td>
+            <td><code>255</code></td>
+            <td><code>48</code>, <code>49</code>, <code>50</code></td>
+          </tr>
+          <tr>
+            <td>Inverter</td>
+            <td><code>255</code>, <code>32</code></td>
+            <td><code>32</code></td>
+          </tr>
+        </tbody>
+      </table>
+      <p>For <strong>separate BT modules</strong> (one per device), use <code>device_id: 255</code>.</p>
+    </section>
+
+    <section id="services">
+      <h2>Services</h2>
+      <p>Fetch monthly historical telemetry data for any Renogy Cloud device using <code>renogy.get_history_data</code>:</p>
+      <pre><code>action: renogy.get_history_data
+data:
+  device_id: "&lt;home_assistant_device_id&gt;"
+  year: 2026
+  month: 12
+  # Optional: defaults to Home Assistant's local timezone offset
+  utc_offset_hours: -7</code></pre>
+    </section>
+
+    <section id="entities">
+      <h2>Exposed Platforms &amp; Entities</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Platform</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>sensor</code></td>
+            <td>Voltage, current, power, energy generated, state of charge, temperatures, charging status, device category, and added timestamp.</td>
+          </tr>
+          <tr>
+            <td><code>binary_sensor</code></td>
+            <td>Online connectivity status, heating mode, state, and alarm indicators.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h3>Example Device Entities</h3>
+      <p>Exposed entities depend on the type of device. Here are examples from a Renogy ONE Core and its connected devices:</p>
+      <div class="gallery">
+        <figure class="device-card">
+          <figcaption>Renogy ONE Core &amp; Connected Devices</figcaption>
+          <img src="https://github.com/user-attachments/assets/abe93dd1-5153-41f4-8e89-127a4d1b0d00" alt="Renogy ONE Core and connected devices entities" loading="lazy">
+        </figure>
+        <figure class="device-card">
+          <figcaption>Renogy 100 Ah Self-Heating Battery (RBT100LFP12SH-G1)</figcaption>
+          <img src="https://github.com/user-attachments/assets/7b40dda1-f658-4995-977f-198e1f13df76" alt="Renogy 100 Ah self-heating battery entities" loading="lazy">
+        </figure>
+        <figure class="device-card">
+          <figcaption>Renogy Rover 40 Li (RNG-CTRL-RVR40)</figcaption>
+          <img src="https://github.com/user-attachments/assets/81b31b88-1118-4974-9ddf-45467d7b689e" alt="Renogy Rover 40 Li charge controller entities" loading="lazy">
+        </figure>
+        <figure class="device-card">
+          <figcaption>Renogy Pure Sine Wave 1000 Inverter (RINVTPGH110111S)</figcaption>
+          <img src="https://github.com/user-attachments/assets/483f5b5a-0af8-4920-84e7-19abecbf22f4" alt="Renogy Pure Sine Wave 1000 Inverter entities" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <section id="protocols">
+      <h2>Modbus Protocol References</h2>
+      <ul class="list">
+        <li><a href="ROVER.MODBUS.pdf">Rover Charge Controller Modbus Protocol (PDF)</a></li>
+        <li><a href="Lithium.Iron.Battery.BMS.Modbus.Protocol.V1.7.zh-CN.en.1.pdf">Lithium Iron Battery BMS Modbus Protocol V1.7 (PDF)</a></li>
+        <li><a href="Inverter.Modbus.Protocol.V1.8.pdf">Inverter Modbus Protocol V1.8 (PDF)</a></li>
+        <li><a href="MODBUS.PROTOC%41L.DATA.FOR.DC.DC.battery.charger.with.MPPT.xlsx">DC-DC Battery Charger with MPPT Modbus Data (XLSX)</a></li>
+      </ul>
+    </section>
+
+    <section id="community">
+      <h2>Community &amp; Contributions</h2>
+      <p>Contributions are welcome! Please read the <a href="https://github.com/firstof9/ha-renogy/blob/main/CONTRIBUTING.md">Contribution Guidelines</a> before opening a pull request.</p>
+      <div class="cta-row cta-row-left">
+        <a class="btn btn-secondary" href="https://discord.gg/Qa5fW2R">Discord</a>
+        <a class="btn btn-secondary" href="https://community.home-assistant.io/">HA Community Forum</a>
+        <a class="btn btn-secondary" href="https://github.com/firstof9/ha-renogy/releases">Releases</a>
+        <a class="btn btn-secondary" href="https://www.buymeacoffee.com/firstof9">Buy Me a Coffee</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <p>
+        Maintained by <a href="https://github.com/firstof9">@firstof9</a> &middot;
+        <a href="https://github.com/firstof9/ha-renogy/blob/main/CONTRIBUTING.md">Contributing</a> &middot;
+        <a href="https://github.com/firstof9/ha-renogy/blob/main/LICENSE">License</a>
+      </p>
+    </div>
+  </footer>
+</body>
+</html>
