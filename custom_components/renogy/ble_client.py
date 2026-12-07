@@ -118,6 +118,7 @@ class PersistentBLEConnection:
         self._notification_event: asyncio.Event | None = None
         self._lock: asyncio.Lock | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._static_cache: dict[tuple[str, int, int], dict[str, Any]] = {}
 
     @property
     def is_connected(self) -> bool:
@@ -444,6 +445,11 @@ class PersistentBLEConnection:
         modbus_error_count = 0
 
         for reg_info in registers:
+            cache_key = (config.device_type, config.device_id, reg_info["register"])
+            if reg_info.get("once") and cache_key in self._static_cache:
+                all_data.update(self._static_cache[cache_key])
+                continue
+
             _LOGGER.debug(
                 "[%s] Reading %s (reg=%s, words=%s)",
                 config.name,
@@ -486,6 +492,8 @@ class PersistentBLEConnection:
                     parsed = parse_response(
                         device_type_enum, reg_info["register"], response
                     )
+                    if reg_info.get("once") and parsed:
+                        self._static_cache[cache_key] = parsed
                     all_data.update(parsed)
                     _LOGGER.debug(
                         "[%s] %s: parsed %s fields",
