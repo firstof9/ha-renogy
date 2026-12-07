@@ -175,14 +175,16 @@ def test_parse_battery_temp_info():
 def test_parse_battery_info():
     """Test parse_battery_info."""
     offset = 3
-    # offset+0(2): current, +2(2): voltage, +4(4): rem_cap, +8(4): total_cap
-    data = create_buffer(14, offset)  # Need +12
+    # offset+0(2): current, +2(2): voltage, +4(4): rem_cap, +8(4): total_cap, +12(2): cycles
+    data = create_buffer(14, offset)  # Need +12 (+14 for cycle_count)
     set_bytes(data, offset, 1000, 2)  # 10.00 A
     set_bytes(data, offset + 2, 1200, 2)  # 120.0 V (scale 0.1) -> 1200
+    set_bytes(data, offset + 12, 42, 2)  # 42 cycles
 
     result = parse_battery_info(bytes(data), offset)
     assert result["current"] == 10.0
     assert result["voltage"] == 120.0
+    assert result["cycle_count"] == 42
 
 
 def test_parse_battery_alarm_info():

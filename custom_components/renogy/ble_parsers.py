@@ -352,6 +352,9 @@ def parse_battery_info(data: bytes, offset: int = 3) -> dict[str, Any]:
     result["remaining_capacity"] = bytes_to_int(data, offset + 4, 4, scale=0.001)
     result["total_capacity"] = bytes_to_int(data, offset + 8, 4, scale=0.001)
 
+    if len(data) >= offset + 14:
+        result["cycle_count"] = bytes_to_int(data, offset + 12, 2)
+
     if result.get("total_capacity", 0) > 0:
         result["soc"] = round(
             (result.get("remaining_capacity", 0) / result["total_capacity"]) * 100, 1
