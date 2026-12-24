@@ -1,5 +1,7 @@
 -r requirements.txt
-pytest-homeassistant-custom-component
+pytest-homeassistant
+aiohasupervisor
+habluetooth<10.0.0
 mypy
 tox
 pytest
