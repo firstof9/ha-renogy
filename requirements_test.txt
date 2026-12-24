@@ -5,6 +5,8 @@ habluetooth<10.0.0
 mypy
 tox
 pytest
+pytest-cov
+pytest-timeout
 aiohttp_cors
 pycares>=5.2.1,<6.0.0  # Pin <5.0.0 for aiodns compatibility, >=4.11.0 for py3.13
 aiousbwatcher
