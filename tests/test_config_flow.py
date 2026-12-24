@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from homeassistant import config_entries, setup
 from homeassistant.data_entry_flow import FlowResultType
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 from renogyapi.exceptions import UrlNotFound
 
 from custom_components.renogy.config_flow import RenogyFlowHandler
