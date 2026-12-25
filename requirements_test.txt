@@ -1,7 +1,7 @@
 -r requirements.txt
 pytest-homeassistant
 aiohasupervisor
-habluetooth<10.0.0
+habluetooth<11.0.0
 mypy
 tox
 pytest
